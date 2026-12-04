@@ -1,0 +1,64 @@
+# Checks of every pull request: the entrypoint script and the image build.
+# Runs on GitHub-hosted runners only. No job reads a secret, the token is read-only, and nothing is pushed or
+# published: the image is built and started locally on the runner, then thrown away. Images are published only by
+# deploy.yml on a push to main. Keep every run under ten minutes; make a slow job faster instead of raising
+# timeout-minutes.
+
+name: PR check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new commit of a pull request cancels the run of the older one, so a run never waits.
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # shellcheck is preinstalled on the GitHub-hosted Ubuntu image.
+      - run: shellcheck entrypoint.sh
+
+  docker:
+    name: Docker build
+    # Same architecture as the published image (deploy.yml).
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Reads the layer cache that deploy.yml writes on main; writes none, so a pull request cannot change it.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/arm64
+          tags: nanobot:pr-check
+          cache-from: type=gha
+
+      # Starts the entrypoint with placeholder values: it validates the environment, writes config.json and hands
+      # over to the nanobot CLI, which prints its help and exits without connecting anywhere.
+      - name: Start the entrypoint
+        run: |
+          docker run --rm \
+            -e ANTHROPIC_API_KEY=placeholder \
+            -e TELEGRAM_BOT_TOKEN=placeholder \
+            -e TELEGRAM_USER_IDS=1 \
+            nanobot:pr-check --help

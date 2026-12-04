@@ -83,11 +83,19 @@ Image build and deploy are decoupled:
 
 ## CI/CD
 
-The workflow triggers on:
-- Push to `main` that changes `Dockerfile`, `entrypoint.sh`, `workspace/`, or the workflow itself
-- Manual dispatch
+All workflows run on GitHub-hosted runners, and every run of a pull request or a push stays under ten minutes
+(`timeout-minutes` on every job; make a slow job faster instead of raising it).
 
-**Required GitHub Secrets:**
+| Workflow | Trigger | What it does | Time limit |
+|----------|---------|--------------|------------|
+| `pr-check.yml` | Every pull request | Shellcheck of `entrypoint.sh`; builds the arm64 image (layer cache of `main`, nothing pushed) and starts the entrypoint with placeholder values | 2 min / 9 min, in parallel |
+| `deploy.yml` | Push to `main` that changes `Dockerfile`, `entrypoint.sh`, `workspace/`, or the workflow itself; manual dispatch | Builds and pushes the image, notifies the downstream repo | 9 min |
+| `auto-release-pr.yaml` | Push to `develop`; manual dispatch | Opens the release pull request `develop` -> `main` | 4 min (queues behind its previous run) |
+
+Pull requests get no secret: their checks read none, their token is read-only, and nothing is published from a pull
+request. Every external action is pinned to a full commit SHA.
+
+**Required GitHub Secrets** (used only by `deploy.yml`):
 - `DOCKER_USERNAME` / `DOCKER_PASSWORD` — registry push access
 - `DISPATCH_REPO` — downstream repo (`owner/name`) to notify on image push
 - `DISPATCH_TOKEN` — PAT with `repo` scope on `DISPATCH_REPO`
