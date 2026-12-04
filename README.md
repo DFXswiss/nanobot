@@ -88,7 +88,7 @@ All workflows run on GitHub-hosted runners, and every run of a pull request or a
 
 | Workflow | Trigger | What it does | Time limit |
 |----------|---------|--------------|------------|
-| `pr-check.yml` | Every pull request | Shellcheck of `entrypoint.sh`; builds the arm64 image (layer cache of `main`, nothing pushed) and starts the entrypoint with placeholder values | 2 min / 9 min, in parallel |
+| `ci.yml` | Every pull request; push to `develop` | Shellcheck of `entrypoint.sh`; builds the arm64 image (layer cache of `main`, nothing pushed) and starts the entrypoint with placeholder values. The push run gives the head of `develop` its results, so the release pull request `develop` -> `main` (opened with `GITHUB_TOKEN`, which starts no `pull_request` workflow) carries them too | 2 min / 9 min, in parallel |
 | `deploy.yml` | Push to `main` that changes `Dockerfile`, `entrypoint.sh`, `workspace/`, or the workflow itself; manual dispatch | Builds and pushes the image, notifies the downstream repo | 9 min |
 | `auto-release-pr.yaml` | Push to `develop`; manual dispatch | Opens the release pull request `develop` -> `main` | 4 min (queues behind its previous run) |
 

@@ -1,21 +1,25 @@
-# Checks of every pull request: the entrypoint script and the image build.
+# Checks of every pull request and of every push to develop: the entrypoint script and the image build.
+# The push run gives the head of develop its results, so the release pull request develop -> main (opened by
+# auto-release-pr.yaml with GITHUB_TOKEN, which starts no pull_request workflow) carries the same checks.
 # Runs on GitHub-hosted runners only. No job reads a secret, the token is read-only, and nothing is pushed or
 # published: the image is built and started locally on the runner, then thrown away. Images are published only by
 # deploy.yml on a push to main. Keep every run under ten minutes; make a slow job faster instead of raising
 # timeout-minutes.
 
-name: PR check
+name: CI
 
 on:
   pull_request:
+  push:
+    branches: [develop]
 
 permissions:
   contents: read
 
-# A new commit of a pull request cancels the run of the older one, so a run never waits.
+# A new commit of a pull request cancels the run of the older one; every push has a group of its own. No run waits.
 concurrency:
-  group: pr-check-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   shellcheck:
@@ -42,7 +46,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Reads the layer cache that deploy.yml writes on main; writes none, so a pull request cannot change it.
+      # Reads the layer cache that deploy.yml writes on main; writes none, so this run cannot change it.
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -50,7 +54,7 @@ jobs:
           push: false
           load: true
           platforms: linux/arm64
-          tags: nanobot:pr-check
+          tags: nanobot:ci
           cache-from: type=gha
 
       # Starts the entrypoint with placeholder values: it validates the environment, writes config.json and hands
@@ -61,4 +65,4 @@ jobs:
             -e ANTHROPIC_API_KEY=placeholder \
             -e TELEGRAM_BOT_TOKEN=placeholder \
             -e TELEGRAM_USER_IDS=1 \
-            nanobot:pr-check --help
+            nanobot:ci --help
