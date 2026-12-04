@@ -19,8 +19,9 @@ env:
 jobs:
   build-and-publish:
     runs-on: ubuntu-24.04-arm
-    # Keeps the push run under ten minutes; make the build faster instead of raising it.
-    timeout-minutes: 9
+    # A build takes about 3 minutes; keeps the push run under ten minutes. Make the build faster instead of raising
+    # it. The downstream run that the dispatch below starts is limited in that repository.
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

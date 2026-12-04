@@ -88,8 +88,11 @@ All workflows run on GitHub-hosted runners, and every run of a pull request or a
 
 | Workflow | Trigger | What it does | Time limit |
 |----------|---------|--------------|------------|
-| `ci.yml` | Every pull request; push to `develop` | Shellcheck of `entrypoint.sh`; builds the arm64 image (layer cache of `main`, nothing pushed) and starts the entrypoint with placeholder values. The push run gives the head of `develop` its results, so the release pull request `develop` -> `main` (opened with `GITHUB_TOKEN`, which starts no `pull_request` workflow) carries them too | 2 min / 9 min, in parallel |
-| `deploy.yml` | Push to `main` that changes `Dockerfile`, `entrypoint.sh`, `workspace/`, or the workflow itself; manual dispatch | Builds and pushes the image, notifies the downstream repo | 9 min |
+| `ci.yml` | Every pull request; push to `develop` | Shellcheck of `entrypoint.sh`; builds the arm64 image (layer cache of `main`, nothing pushed) and starts the entrypoint with placeholder values. The push run gives the head of `develop` its results, so the release pull request `develop` -> `main` carries them without a manual step (it is opened with `GITHUB_TOKEN`, so its own `pull_request` runs wait until a maintainer approves them) | 2 min / 9 min, in parallel |
+| `deploy.yml` | Push to `main` that changes `Dockerfile`, `entrypoint.sh`, `workspace/`, or the workflow itself; manual dispatch | Builds and pushes the image, notifies the downstream repo | 6 min (a build takes about 3) |
+
+The `repository_dispatch` at the end of `deploy.yml` starts a follow-up run in the downstream repository. That run is
+limited there and is not part of this repository's runs.
 | `auto-release-pr.yaml` | Push to `develop`; manual dispatch | Opens the release pull request `develop` -> `main` | 4 min (queues behind its previous run) |
 
 Pull requests get no secret: their checks read none, their token is read-only, and nothing is published from a pull

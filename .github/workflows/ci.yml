@@ -1,6 +1,7 @@
 # Checks of every pull request and of every push to develop: the entrypoint script and the image build.
-# The push run gives the head of develop its results, so the release pull request develop -> main (opened by
-# auto-release-pr.yaml with GITHUB_TOKEN, which starts no pull_request workflow) carries the same checks.
+# The push run gives the head of develop its results, so the release pull request develop -> main carries the same
+# checks without a manual step: auto-release-pr.yaml opens it with GITHUB_TOKEN, so its own pull_request runs wait
+# until a maintainer approves them.
 # Runs on GitHub-hosted runners only. No job reads a secret, the token is read-only, and nothing is pushed or
 # published: the image is built and started locally on the runner, then thrown away. Images are published only by
 # deploy.yml on a push to main. Keep every run under ten minutes; make a slow job faster instead of raising
