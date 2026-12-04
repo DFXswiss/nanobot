@@ -33,7 +33,10 @@ jobs:
       - name: Check for existing PR
         id: check-pr
         run: |
-          PR_COUNT=$(gh pr list --base main --head develop --state open --json number --jq 'length')
+          # Count only pull requests whose head is this repository's develop:
+          # `--head develop` alone also matches a fork's develop, which would
+          # skip opening the in-repo release PR.
+          PR_COUNT=$(gh pr list --base main --head develop --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
           echo "pr_exists=$([[ $PR_COUNT -gt 0 ]] && echo 'true' || echo 'false')" >> "$GITHUB_OUTPUT"
           echo "::notice::Open PRs from develop to main: $PR_COUNT"
         env:
