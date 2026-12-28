@@ -78,7 +78,7 @@ docker compose run --rm cli status
 
 Image build and deploy are decoupled:
 
-1. The GitHub Actions workflow (`.github/workflows/deploy.yml`) builds `nanobot:<sha>` and `nanobot:latest`, pushes to the configured registry, then triggers a `repository_dispatch` at the downstream infrastructure repo so it can pull the new image and restart.
+1. The GitHub Actions workflow (`.github/workflows/deploy.yml`) builds `nanobot:<sha>` and `nanobot:latest`, pushes to the configured registry, then asks for the rollout: a push to `main` calls the image publish endpoint, a manual run triggers a `repository_dispatch` at the downstream infrastructure repo.
 2. The downstream repo is responsible for the Compose stack and per-instance `.env` files — this repo has no deployment targets hard-coded.
 
 ## CI/CD
@@ -89,8 +89,10 @@ The workflow triggers on:
 
 **Required GitHub Secrets:**
 - `DOCKER_USERNAME` / `DOCKER_PASSWORD` — registry push access
-- `DISPATCH_REPO` — downstream repo (`owner/name`) to notify on image push
+- `DISPATCH_REPO` — downstream repo (`owner/name`) to notify on a manual run
 - `DISPATCH_TOKEN` — PAT with `repo` scope on `DISPATCH_REPO`
+
+**Image publish endpoint (push to `main` only):** the workflow posts image, tag and digest to `https://image-published.dfxserve.com/v1/image-published`. It signs in with the job's GitHub OIDC token (`id-token: write`), so it needs no secret, but the endpoint must accept this repository's OIDC subject. If the endpoint refuses, the run fails although the image is already in the registry; re-run the job once the cause is fixed.
 
 ## Tools
 
